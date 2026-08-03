@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#">
+<title>AIxFACTORY LSB SCANNER • US Edition</title>
+<style>
+*{box-sizing:border-box}
+:root{--bg:#;--card:#;--border:#;--accent:#;--cyan:#}
+body{margin:0;background:radial-gradient(1200px 600px at 20% -10%,# 0%,transparent 60%),radial-gradient(900px 500px at 90% 10%,# 0%,transparent 60%),var(--bg);color:#fff;font-family:Inter,sans-serif;min-height:100vh}
+.top{max-width:1200px;margin:0 auto;padding:20px 28px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border)}
+.brand{display:flex;gap:12px;align-items:center}
+.dot{width:10px;height:10px;border-radius:50%;background:#;box-shadow:0 0 12px #;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+.brand h1{margin:0;font-size:13px;letter-spacing:3px;font-weight:900}
+.pill{font-size:10px;border:1px solid var(--border);padding:6px 12px;border-radius:20px;background:rgba(255,255,255,.04)}
+.wrap{max-width:1200px;margin:0 auto;padding:24px;display:grid;grid-template-columns:1.45fr.85fr;gap:20px}
+@media(max-width:960px){.wrap{grid-template-columns:1fr}}
+.card{background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.01));border:1px solid var(--border);border-radius:24px;overflow:hidden;backdrop-filter:blur(20px)}
+.card-head{padding:18px 22px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center}
+.card-head h2{margin:0;font-size:12px;letter-spacing:2px;font-weight:800}
+.view{position:relative;aspect-ratio:4/3;background:#;display:flex;align-items:center;justify-content:center;overflow:hidden}
+#video{width:100%;height:100%;object-fit:cover;display:none}
+#canvasLive{position:absolute;inset:0;width:100%;height:100%;display:none}
+.scan-box{position:absolute;left:50%;top:50%;width:68%;height:68%;transform:translate(-50%,-50%);border:1px solid rgba(34,211,238,.7);border-radius:18px;box-shadow:0 0 0 2000px rgba(0,0,0,.55)}
+.laser{position:absolute;left:2px;right:2px;height:2px;background:linear-gradient(90deg,transparent,#,#,transparent);animation:laser 2.4s ease-in-out infinite}
+@keyframes laser{0%{top:6%}50%{top:92%}100%{top:6%}}
+.btn{padding:14px 16px;border-radius:14px;border:1px solid var(--border);font-weight:800;font-size:12px;cursor:pointer}
+.btn-primary{background:#fff;color:#000}
+.btn-dark{background:#;color:#fff}
+.controls{padding:18px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.status-box{margin:16px;border-radius:16px;padding:14px;border:1px solid var(--border);background:#;font-size:11px;line-height:1.7}
+.ok{border-color:#!important;background:#!important;color:#}
+.bad{border-color:#!important;background:#!important;color:#}
+</style>
+</head>
+<body>
+<div class="top"><div class="brand"><div class="dot"></div><div><h1>AIxFACTORY LSB SCANNER</h1><small style="font-size:9px;opacity:.5">US EDITION • OFFLINE</small></div></div><div class="pill">v2.0 • LSB DETECTOR</div></div>
+<div class="wrap">
+<div class="card">
+<div class="card-head"><h2>CAMERA FEED</h2><div style="font-size:10px;background:#;color:#;padding:4px 10px;border-radius:20px">LIVE</div></div>
+<div class="view" id="view"><video id="video" autoplay playsinline muted></video><canvas id="canvasLive"></canvas><div class="scan-box"><div class="laser"></div></div><div id="place" style="text-align:center;opacity:.5">👁️<br>CAMERA OFFLINE</div></div>
+<img id="preview" style="width:100%;display:none">
+<div class="controls"><button id="startBtn" class="btn btn-primary">START CAMERA</button><button id="snapBtn" class="btn btn-dark" disabled>SCAN FRAME</button><button id="galleryBtn" class="btn" style="grid-column:1/-1;background:transparent;color:#;border-style:dashed">LOAD FROM GALLERY</button></div>
+</div>
+<div class="card">
+<div class="card-head"><h2>FORENSIC RESULT</h2></div>
+<div id="status" class="status-box">READY. Select image or start camera.</div>
+<div style="margin:16px"><textarea id="out" style="width:100%;background:#;border:1px solid #;color:#fff;border-radius:12px;padding:12px;min-height:130px" readonly placeholder="Decoded payload..."></textarea></div>
+<div style="padding:0 16px 16px;display:flex;gap:10px"><button id="copyBtn" class="btn btn-dark" style="flex:1">COPY</button><button id="clearBtn" class="btn" style="flex:1">CLEAR</button></div>
+</div>
+</div>
+<canvas id="work" style="display:none"></canvas>
+<script>
+const video=document.getElementById('video'),canvasLive=document.getElementById('canvasLive'),ctxLive=canvasLive.getContext('2d',{willReadFrequently:true}),work=document.getElementById('work'),wCtx=work.getContext('2d',{willReadFrequently:true}),startBtn=document.getElementById('startBtn'),snapBtn=document.getElementById('snapBtn'),galleryBtn=document.getElementById('galleryBtn'),statusEl=document.getElementById('status'),outEl=document.getElementById('out'),preview=document.getElementById('preview'),place=document.getElementById('place');
+const input=document.createElement('input');input.type='file';input.accept='image/*';
+function binToText(bin){let t='';for(let i=0;i<bin.length-32;i+=16){const c=bin.substr(i,16);if(c.length<16)break;const code=parseInt(c,2);if(isNaN(code))break;t+=String.fromCharCode(code);if(bin.substr(i+16,32)==='1'.repeat(32))break;}return t;}
+function isPrintable(s){if(!s||s.length<2)return false;let ok=0;for(let ch of s){const code=ch.charCodeAt(0);if((code>=32&&code<=126)||code>=1536)ok++;}return ok/s.length>0.7;}
+function analyze(d){let bin='',ones=0;for(let i=0;i<d.data.length;i+=4){const b=d.data[i]&1;bin+=b;if(b)ones++;}return{ratio:ones/(d.data.length/4),text:binToText(bin)};}
+function render(r){if(isPrintable(r.text)){statusEl.className='status-box ok';statusEl.innerHTML='✅ PAYLOAD DETECTED - '+r.text.length+' chars';outEl.value=r.text;if(navigator.vibrate)navigator.vibrate(120);}else{statusEl.className='status-box bad';statusEl.innerHTML='❌ NO LSB - RATIO '+r.ratio.toFixed(4);outEl.value='';}}
+startBtn.onclick=async()=>{try{let s=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});video.srcObject=s;video.style.display='block';place.style.display='none';startBtn.disabled=true;snapBtn.disabled=false;}catch(e){statusEl.textContent='Camera error: '+e.message;}};
+snapBtn.onclick=()=>{canvasLive.width=video.videoWidth;canvasLive.height=video.videoHeight;ctxLive.drawImage(video,0,0,canvasLive.width,canvasLive.height);work.width=canvasLive.width;work.height=canvasLive.height;let d=ctxLive.getImageData(0,0,canvasLive.width,canvasLive.height);render(analyze(d));};
+galleryBtn.onclick=()=>input.click();
+input.onchange=e=>{let f=e.target.files[0];let fr=new FileReader();fr.onload=ev=>{let img=new Image();img.onload=()=>{preview.src=ev.target.result;preview.style.display='block';work.width=img.width;work.height=img.height;wCtx.drawImage(img,0,0);render(analyze(wCtx.getImageData(0,0,work.width,work.height)));};img.src=ev.target.result;};fr.readAsDataURL(f);};
+</script>
+</body>
+</html>
